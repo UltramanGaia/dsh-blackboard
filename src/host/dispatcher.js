@@ -1,4 +1,4 @@
-import { notifySession, resumeBoardRoot, createBoardRoot } from './agents.js'
+import { notifySession, resumeLeadAgent } from './agents.js'
 import { exportYaml } from './export.js'
 import {
   bootstrapConcludePrompt,
@@ -39,8 +39,7 @@ export class Dispatcher {
     this.runner = runner
     this.logger = logger
     this.running = new Map()
-    this.roots = new Map()
-    this.rootPromises = new Map()
+    this.leadPromises = new Map()
     this.runtimeSessionIds = new Set()
     this.checkpoints = new Map()
     this.cooldowns = new Map()
@@ -68,94 +67,56 @@ export class Dispatcher {
       disposals.push(entry.done)
     }
     await Promise.allSettled(disposals)
-    await Promise.allSettled([...this.rootPromises.values()])
-    for (const entry of this.roots.values()) {
-      if (entry.handle !== null && entry.handle !== undefined) {
-        try { await entry.handle.dispose() } catch { /* best effort */ }
-      }
-    }
-    this.roots.clear()
-    this.rootPromises.clear()
+    await Promise.allSettled([...this.leadPromises.values()])
+    this.leadPromises.clear()
   }
 
-  /** Resume detached board roots that survived a DSH restart. */
+  /** Resume active lead sessions that may have been unloaded after a DSH restart. */
   async resumeBoards() {
     for (const row of this.store.listResumableBoards()) {
       try {
         const board = this.store.getBoard(row.session_id, { expire: false })
-        await this.ensureRoot(board)
-        this.logger.info?.(`[dsh-blackboard] resumed board root ${row.session_id}`)
+        await this.ensureLead(board)
+        this.logger.info?.(`[dsh-blackboard] lead session ready for board ${row.session_id}`)
       } catch (error) {
         this.store.setRuntimeState(row.session_id, 'paused', errorText(error))
-        this.logger.warn?.(`[dsh-blackboard] board ${row.session_id} root resume failed: ${errorText(error)}`)
+        this.logger.warn?.(`[dsh-blackboard] board ${row.session_id} lead resume failed: ${errorText(error)}`)
       }
     }
   }
 
-  async ensureRoot(board) {
+  async ensureLead(board) {
     const agents = this.ctx.get?.('agents')
     const sessionId = board.sessionId
-    const cached = this.roots.get(sessionId)
-    if (cached !== undefined) {
-      const live = agents?.get?.(cached.id)
-      if (live !== undefined) {
-        cached.agent = live
-        return live
-      }
-      // DSH may release an idle parent handle. Drop the stale cache entry and
-      // resume the session instead of handing a dead parent to new workers.
-      this.roots.delete(sessionId)
-    }
-    const pending = this.rootPromises.get(sessionId)
+    const live = agents?.get?.(sessionId)
+    if (live !== undefined) return live
+    const pending = this.leadPromises.get(sessionId)
     if (pending !== undefined) return pending
-    const promise = this.resolveRoot(board, agents).finally(() => {
-      if (this.rootPromises.get(sessionId) === promise) this.rootPromises.delete(sessionId)
+    const promise = this.resolveLead(board, agents).finally(() => {
+      if (this.leadPromises.get(sessionId) === promise) this.leadPromises.delete(sessionId)
     })
-    this.rootPromises.set(sessionId, promise)
+    this.leadPromises.set(sessionId, promise)
     return promise
   }
 
-  async resolveRoot(board, agents) {
+  async resolveLead(board, agents) {
     const sessionId = board.sessionId
-    let entry
-    if (board.rootSessionId !== null && board.rootSessionId !== undefined) {
-      const live = agents?.get?.(board.rootSessionId)
-      if (live !== undefined) {
-        entry = { id: String(live.id), agent: live, handle: null }
-      } else {
-        try {
-          const resumed = await resumeBoardRoot(this.ctx, board.rootSessionId)
-          entry = { id: resumed.id, agent: resumed.agent, handle: resumed.handle }
-        } catch (error) {
-          // A reload/overlapping dispatcher may still be releasing the old
-          // write handle. If the session is live, adopt it; otherwise retry
-          // once after a short release window.
-          const message = error instanceof Error ? error.message : String(error)
-          if (!message.includes('already owned by an active write handle')) throw error
-          await new Promise((resolve) => setTimeout(resolve, 250))
-          const liveAfter = agents?.get?.(board.rootSessionId)
-          if (liveAfter !== undefined) {
-            entry = { id: String(liveAfter.id), agent: liveAfter, handle: null }
-          } else {
-            const resumed = await resumeBoardRoot(this.ctx, board.rootSessionId)
-            entry = { id: resumed.id, agent: resumed.agent, handle: resumed.handle }
-          }
-        }
-      }
-    } else {
-      const created = await createBoardRoot(this.ctx, {
-        cwd: board.workspaceDir ?? process.cwd(),
-        agentPreset: board.agentPreset ?? this.config.board.agentPreset ?? null,
-      })
-      entry = { id: created.id, agent: created.agent, handle: created.handle }
-      this.store.setRootSession(board.sessionId, {
-        rootSessionId: entry.id,
-        workspaceDir: board.workspaceDir,
-        runtimeState: 'running',
-      })
+    const live = agents?.get?.(sessionId)
+    if (live !== undefined) return live
+    try {
+      const resumed = await resumeLeadAgent(this.ctx, sessionId)
+      return resumed.agent
+    } catch (error) {
+      // A reload/overlapping dispatcher may still be releasing an old write
+      // handle. If the session is live, adopt it; otherwise retry once.
+      const message = error instanceof Error ? error.message : String(error)
+      if (!message.includes('already owned by an active write handle')) throw error
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      const liveAfter = agents?.get?.(sessionId)
+      if (liveAfter !== undefined) return liveAfter
+      const resumed = await resumeLeadAgent(this.ctx, sessionId)
+      return resumed.agent
     }
-    this.roots.set(sessionId, entry)
-    return entry.agent
   }
 
   async tick() {
@@ -479,12 +440,12 @@ export class Dispatcher {
     const sessionId = detail.board.sessionId
     let phase = 'execute'
     try {
-      const root = await this.ensureRoot(detail.board)
+      const lead = await this.ensureLead(detail.board)
       const result = await this.runner.run({
         board: detail.board,
         taskType: 'bootstrap',
         worker,
-        parentAgent: root,
+        parentAgent: lead,
         prompt: bootstrapPrompt(detail),
         concludePrompt: bootstrapConcludePrompt(detail),
         timeoutSeconds: this.config.tasks.bootstrap.timeout,
@@ -561,12 +522,12 @@ export class Dispatcher {
     const sessionId = detail.board.sessionId
     const openIntentsEmpty = entry.snapshot.openIntentCount === 0
     try {
-      const root = await this.ensureRoot(detail.board)
+      const lead = await this.ensureLead(detail.board)
       const result = await this.runner.run({
         board: detail.board,
         taskType: 'reason',
         worker,
-        parentAgent: root,
+        parentAgent: lead,
         prompt: reasonPrompt(detail, this.config.tasks.reason.maxIntents),
         concludePrompt: undefined,
         timeoutSeconds: this.config.tasks.reason.timeout,
@@ -640,12 +601,12 @@ export class Dispatcher {
     const sessionId = detail.board.sessionId
     let phase = 'execute'
     try {
-      const root = await this.ensureRoot(detail.board)
+      const lead = await this.ensureLead(detail.board)
       const result = await this.runner.run({
         board: detail.board,
         taskType: 'explore',
         worker,
-        parentAgent: root,
+        parentAgent: lead,
         prompt: explorePrompt(detail, intent),
         concludePrompt: exploreConcludePrompt(detail, intent),
         timeoutSeconds: this.config.tasks.explore.timeout,

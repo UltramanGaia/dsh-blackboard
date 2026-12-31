@@ -4,7 +4,7 @@ A fact/intent blackboard for DeepSeek Harness. It turns a goal-directed search i
 
 ## What it does
 
-- **Start the blackboard** for the current session from an `origin` and a `goal`. The plugin creates a dedicated root session and a per-board workspace; the board is keyed directly by the session id.
+- **Start the blackboard** for the current session from an `origin` and a `goal`. Workers are spawned as direct subagents of the lead session; the board is keyed directly by the session id.
 - **Workers explore** as DSH subagents. They receive a graph snapshot and a task (bootstrap / reason / explore), do real work with shell and file tools, and return one structured conclusion.
 - **The dispatcher is the only writer.** It validates each result, claims/heartbeats intents, writes facts, and decides when the goal is met using the reference scheduling rules.
 - **Hints** are out-of-graph guidance you can add at any time; workers see them on the next task.

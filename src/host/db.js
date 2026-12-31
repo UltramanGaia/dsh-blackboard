@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS boards (
@@ -16,7 +16,6 @@ CREATE TABLE IF NOT EXISTS boards (
   reason_trigger      TEXT,
   reason_started_at   INTEGER,
   reason_heartbeat_at INTEGER,
-  root_session_id     TEXT,
   agent_preset        TEXT,
   workspace_dir       TEXT,
   runtime_state       TEXT NOT NULL DEFAULT 'paused' CHECK (runtime_state IN ('running','paused')),

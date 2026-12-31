@@ -2,7 +2,7 @@
 
 Fact/intent blackboard for DeepSeek Harness. **Each blackboard-mode session has one blackboard**, keyed directly by the session id. It starts from an `origin` and a `goal`; autonomous **worker** sessions explore toward the goal and write confirmed **facts** back to the graph. **Intents** record declared exploration directions; **hints** are human or agent guidance outside the graph.
 
-The engine implements a Fact/Intent/Hint protocol and dispatcher as a single DSH Host plugin: no HTTP server, no Docker, no CLI adapters. Workers are DSH subagents in a dedicated root session owned by the blackboard.
+The engine implements a Fact/Intent/Hint protocol and dispatcher as a single DSH Host plugin: no HTTP server, no Docker, no CLI adapters. Workers are direct DSH subagents of the lead session.
 
 ## Install
 
@@ -24,7 +24,7 @@ The bundle adds two things to the profile:
 
    > Start a blackboard: origin is the empty directory `/tmp/ctf`, goal is to obtain the flag, hint: focus on the web service.
 
-   The agent calls `blackboard_start`; a dedicated root session is created and the dispatcher begins spawning workers.
+   The agent calls `blackboard_start`; the dispatcher begins spawning workers as direct subagents of this session.
 3. After sending the prompt, a **黑板** (Blackboard) tab appears beside **对话 / Chat** and **轨迹 / Trajectory**. It shows only this session's own board: a top-to-bottom DAG of its facts and open intents rendered with vendored **Cytoscape.js + dagre** (a reason-running beacon when applicable). It refreshes automatically; you do not need the agent to poll. There is no global list or dashboard; the session's tab is the board.
 4. The chat remains the control surface: use the board tools (or ask the agent) to hint, stop, resume, or reopen. The graph toolbar's **Worker sessions** button lists recent worker runs; clicking one opens that worker's DSH session. On completion this session receives a follow-up message.
 
@@ -42,7 +42,7 @@ Board tools are registered with a preset gate: only sessions whose agent preset 
 
 ## How it works
 
-- **Blackboard**: `active` / `stopped` / `completed`; one per session, keyed by the session id. It has its own root DSH session and workspace directory. The tab shows this session's board; there is no global list.
+- **Blackboard**: `active` / `stopped` / `completed`; one per session, keyed by the session id. It has a workspace directory and spawns workers as direct subagents. The tab shows this session's board; there is no global list.
 - **Fact**: append-only confirmed result. `origin` and `goal` are seeded facts; ordinary facts get `f001`, `f002`, …
 - **Intent**: a `from[] → fact` edge. Unconcluded intents are claimable, with 15 s heartbeats; concluded intents are immutable.
 - **Hint**: out-of-graph guidance, visible to workers on their next task.
@@ -75,7 +75,7 @@ Override through the profile patch (`cordis.patch.yml`) on the `dsh-blackboard` 
     settings: { intentTimeout: 15, reasonTimeout: 15 }
     board:
       completedAction: keep   # keep | remove-workspace
-      agentPreset: standard   # preset used by the board root and workers
+      agentPreset: standard   # preset used by workers
     tools:
       presets: [blackboard]   # sessions allowed to see board tools; "*" = all
     workers:
@@ -84,7 +84,7 @@ Override through the profile patch (`cordis.patch.yml`) on the `dsh-blackboard` 
         taskTypes: [bootstrap, reason, explore]
         maxRunning: 2
         priority: 0
-        model: null           # null = inherit the board root route
+        model: null           # null = inherit the lead session route
         provider: null
         agentPreset: null     # null = use board.agentPreset
 ```

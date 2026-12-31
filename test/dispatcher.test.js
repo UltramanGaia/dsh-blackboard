@@ -38,7 +38,7 @@ function harness(scripts) {
     },
   }
   const dispatcher = new Dispatcher({ ctx, store, config, runner, logger: { info() {}, warn() {} } })
-  dispatcher.ensureRoot = async () => ({ id: 'fake-root' })
+  dispatcher.ensureLead = async () => ({ id: 'session-a' })
   return {
     store,
     dispatcher,

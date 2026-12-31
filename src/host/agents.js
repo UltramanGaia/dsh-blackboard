@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-/** Create the dedicated per-board root session that owns all workers. */
+/** Resolve the model route used when resuming a session for background work. */
 export function defaultAgentOptions(ctx) {
   const selection = ctx.get?.('agentDefaultModel')?.currentSelection?.()
   if (selection === undefined || selection === null) return undefined
@@ -11,39 +11,16 @@ export function defaultAgentOptions(ctx) {
   }
 }
 
-export async function createBoardRoot(ctx, { cwd, agentPreset = null }) {
+/** Resume the lead session so it can own background workers directly. */
+export async function resumeLeadAgent(ctx, sessionId) {
   const agents = ctx.get?.('agents')
-  if (agents === undefined) throw new Error('agent service is unavailable; cannot create the blackboard root session')
-  const sessionId = randomUUID()
-  const agentOptions = defaultAgentOptions(ctx)
-  const handle = await agents.create({
-    sessionId,
-    meta: { cwd, ...(agentPreset === null ? {} : { agentPreset }) },
-    ...(agentOptions === undefined ? {} : { agentOptions }),
-  })
-  return { id: String(handle.agent.id), agent: handle.agent, handle }
-}
-
-/** Resume a board root after a DSH restart. */
-export async function resumeBoardRoot(ctx, sessionId) {
-  const agents = ctx.get?.('agents')
-  if (agents === undefined) throw new Error('agent service is unavailable; cannot resume the blackboard root session')
+  if (agents === undefined) throw new Error('agent service is unavailable; cannot resume the lead session')
   const agentOptions = defaultAgentOptions(ctx)
   const handle = await agents.resume({
     resumeSessionId: sessionId,
     ...(agentOptions === undefined ? {} : { agentOptions }),
   })
   return { id: String(handle.agent.id), agent: handle.agent, handle }
-}
-
-/** Dispose a root handle without letting teardown failures break the scheduler. */
-export async function disposeRoot(handle, logger = console) {
-  if (handle === undefined || handle === null) return
-  try {
-    await handle.dispose()
-  } catch (error) {
-    logger.warn?.(`[dsh-blackboard] root session dispose failed: ${error?.message ?? error}`)
-  }
 }
 
 /** Wake the owner session with a short completion/status message. */

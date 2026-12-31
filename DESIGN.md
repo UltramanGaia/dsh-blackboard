@@ -13,7 +13,7 @@
 - 一个常驻的 Host 插件，提供 Fact / Intent / Hint 黑板。
 - 多个 Worker 按 OODA 循环并发探索，Dispatcher 是唯一的协议写者。
 - 黑板生命周期与参考实现对齐：`active` / `stopped` / `completed`，支持 `reopen`。
-- 黑板不依赖某个用户会话存活：每个黑板有自己的 root session。
+- 黑板绑定 lead session；worker 直接挂在 lead session 下，不再创建隐藏的 board root session。
 - 数据落 SQLite，可导出参考实现兼容的 YAML / timeline。
 - Web GUI 里有一个会话内黑板标签页：只呈现当前会话自己的黑板图。
 
@@ -62,9 +62,8 @@
 
 ### DSH 新增的概念（参考实现没有）
 
-- **board root session**：每个黑板一个专用会话，作为所有 Worker 的父级，负责容量、命名目录和持久化锚点。用户会话只是控制面。
 - **worker_runs 表**：`Intent.worker` 仍是 Worker 名（协议兼容），另存 `child_session_id` 供 UI 跳转与审计。
-- **lead session id**：黑板主键；完成/失败时直接唤醒这个会话，root session 只存 `root_session_id`。
+- **lead session id**：黑板主键，同时也是所有 Worker 的直接父级；完成/失败时通过 followup 唤醒这个会话。
 - **events 表**：给会话内视图做增量推送（SSE 预留），不参与协议正确性。
 
 ---
@@ -89,7 +88,7 @@
 │  WorkerRunner ── ctx.subagents.startActivation('spawn')    │
 │        │                                                   │
 │        ▼                                                   │
-│  board root Session ── Worker 子代理 ×N                   │
+│  lead Session ── Worker 子代理 ×N                          │
 └────────────────────────────────────────────────────────────┘
 ```
 
@@ -129,8 +128,7 @@ CREATE TABLE boards (
   reason_heartbeat_at INTEGER,
 
   -- DSH 运行期字段（不属于协议）
-  root_session_id     TEXT,                         -- 专用 root session
-  agent_preset        TEXT,                         -- board root / worker 的 preset
+  agent_preset        TEXT,                         -- worker 的 preset
   workspace_dir       TEXT,
   runtime_state       TEXT NOT NULL DEFAULT 'paused'
                       CHECK (runtime_state IN ('running','paused')),
@@ -390,7 +388,7 @@ if unclaimed:
 | reason max intents | 2 |
 | 冷却 | 5s |
 
-> 黑板各自有独立 root session，所以每个黑板拥有自己的 8 个子代理预算；`maxWorkers` 是插件自己的全局上限，不是 DSH 的容量限制。
+> Worker 是 lead session 的直接子智能体，因此共享 lead session 的子代理预算；`maxWorkers` 是插件自己的全局上限，不是 DSH 的容量限制。
 
 ---
 
@@ -463,7 +461,7 @@ if unclaimed:
 ```ts
 const activation = await ctx.subagents.startActivation({
   provider: 'spawn',
-  parent: boardRootAgent,          // 每个黑板自己的 root
+  parent: leadAgent,               // 当前 lead session
   delivery: 'caller',                // 结果由调度器消费，不发给父会话
   label: `${board.id}/${taskType}`,
   cwd: board.workspaceDir,
@@ -482,7 +480,7 @@ const activation = await ctx.subagents.startActivation({
 ### 8.2 超时与收尾
 
 - 主阶段计时器 = `tasks.*.timeout`。触发后**不立即 abort**，而是发送 conclude 指令，给 `concludeTimeout`。
-- conclude 指令通过 `ctx.subagents.sendMessage(root, childId, [text], { signal })` 投递；prompt 里明确“conclude 指令覆盖当前探索，立即停止并总结”。
+- conclude 指令通过 `ctx.subagents.sendMessage(leadAgent, childId, [text], { signal })` 投递；prompt 里明确“conclude 指令覆盖当前探索，立即停止并总结”。
 - 收尾阶段仍无结果 → abort；取消激活；release。
 - 黑板非 active 时直接 abort，不进入收尾。
 - 硬上限：`timeout + concludeTimeout + 15s` 后强制 abort。
@@ -495,7 +493,7 @@ const activation = await ctx.subagents.startActivation({
 
 ### 8.4 Worker 工具与权限
 
-- Worker 使用配置的 agent preset，默认继承黑板 root 的默认组合；需要 bash / read / write / web 等实际执行能力。
+- Worker 使用配置的 agent preset，默认继承 lead session 的默认组合；需要 bash / read / write / web 等实际执行能力。
 - Worker **不注册**黑板写工具。
 - `blackboard_*` 工具全局注册，但通过 `ctx.tools.register(tool, { when })` 按 **agent preset** 门控：默认只有 `blackboard` preset 的会话能看到这些工具（`config.tools.presets` 可配）。
 - 执行时再校验 `exec.agent.id`：黑板自己派出的 worker 会话（`worker_runs.child_session_id`）一律拒绝写操作；用户自己委派的 subagent 不算 worker。
@@ -509,22 +507,17 @@ const activation = await ctx.subagents.startActivation({
 
 1. `blackboard_start` 校验参数，创建黑板记录（origin/goal Fact、hints、settings）。
 2. 分配工作目录 `<workspaceRoot>/<sessionId>/`（isolated 模式）。
-3. 通过 `ctx.agents.create` 创建专用 root session：
-   - `sessionId = randomUUID()`
-   - `meta.cwd = workspaceDir`
-   - `meta.agentPreset = board.agentPreset`（默认 `standard`，必须包含 shell/file 工具）
-   - `agentOptions = agentDefaultModel.currentSelection()`，否则 root 没有 provider/model，所有子代理会在 turn/end 报 `has no provider/model`
-   - 不发送任何 prompt；它只作为父级和容量锚点。
-4. 每个 Worker activation 都显式传 `agentPreset = worker.agentPreset ?? board.agentPreset`；不传时 spawn 子代理不会继承 root 的组合，会退化成没有 shell/file 工具的最小集合。
-4. 记录 `root_session_id`，`runtime_state = running`；board 主键就是调用 lead 的 session id。
-5. tick 时按 `maxRunningBoards` 决定是否真正派发。
+3. 直接使用 lead session 作为父级：`ctx.agents.get(sessionId)`；若 lead 尚未在内存中，则 `ctx.agents.resume({ resumeSessionId: sessionId })`。不创建额外的 root session。
+4. 每个 Worker activation 都显式传 `agentPreset = worker.agentPreset ?? board.agentPreset`；需要 bash / read / write / web 等实际执行能力。
+5. `runtime_state = running`；board 主键就是调用 lead 的 session id。
+6. tick 时按 `maxRunningBoards` 决定是否真正派发。
 
 ### 9.2 停止 / 恢复 / 删除
 
-- `blackboard_stop`：status → stopped；取消所有运行任务；清 claim/reason；root session 保留（idle）。
+- `blackboard_stop`：status → stopped；取消所有运行任务；清 claim/reason；lead session 保留不动。
 - `blackboard_resume`：只允许 stopped → active；重新进入调度。
-- `blackboard_delete`（可选 M3）：取消任务、删除 DB、按配置处理工作目录与 root session。
-- `completed`：取消其他运行任务；按 `completedAction` 保留或归档 root session / 工作目录。
+- `blackboard_delete`（可选 M3）：取消任务、删除 DB、按配置处理工作目录。
+- `completed`：取消其他运行任务；按 `completedAction` 保留或删除工作目录。
 
 ### 9.3 DSH 重启
 
@@ -532,7 +525,7 @@ const activation = await ctx.subagents.startActivation({
   1. 打开 DB；版本不匹配时清空旧表，再建 schema；
   2. 把所有 `worker_runs.status = 'running'` 标记为 `interrupted`；
   3. 清理过期租约；
-  4. 对 `runtime_state = running` 且 `root_session_id` 非空的黑板，尝试 `ctx.agents.resume({ resumeSessionId })`；
+  4. 对 `runtime_state = running` 的黑板，尝试 `ctx.agents.resume({ resumeSessionId: board.sessionId })` 恢复 lead；
   5. resume 失败 → `runtime_state = paused`，记录错误；等 `blackboard_resume` 重试；
   6. 重启后 checkpoint 按参考实现规则重建（只为有 open intents 的黑板建基线）。
 - 插件卸载 / DSH 退出：abort 运行中的子代理，标记 interrupted；DB 落盘。
@@ -597,12 +590,12 @@ workers:
     taskTypes: [bootstrap, reason, explore]
     maxRunning: 2
     priority: 0
-    model: null                      # null = 黑板 root 的默认路由
+    model: null                      # null = lead session 的默认路由
     agentPreset: null
 
 board:
-  completedAction: keep              # keep | archive-root | remove-workspace
-  agentPreset: standard              # board root / worker preset
+  completedAction: keep              # keep | remove-workspace
+  agentPreset: standard              # worker preset
 
 tools:
   presets: [blackboard]              # 只有这些 preset 的会话能看到 board 工具；"*" = 所有
@@ -620,7 +613,6 @@ tools:
 - 目录在整个黑板生命周期内保留；`completedAction` 决定：
   - `keep`：保留现场；
   - `remove-workspace`：删除目录，保留图；
-  - `archive-root`：归档 root session，目录保留。
 - 并发写同一工作区没有额外锁；同一黑板内 Worker 共享该目录（与参考实现容器内多 Worker 一致）。
 - 不做跨黑板目录隔离以外的沙箱；Worker 与 DSH 同权限。
 
@@ -667,7 +659,7 @@ dsh-blackboard/
     validation.js                  # contracts.py 移植
     dispatcher.js                  # 调度循环 + task writeback
     runner.js                      # spawn / timeout / conclude / dispose
-    agents.js                      # board root + notification
+    agents.js                      # lead resume + notification
     prompts.js                     # prompt rendering + snapshot files
     export.js                      # YAML / timeline / JSON
     workspace.js
@@ -689,9 +681,9 @@ dsh-blackboard/
 ### 已实现（v0.1.0）
 
 - M0：bundle/preset、SQLite、Service、校验器、导出、lead 工具。
-- M1：root session、spawn worker、三类任务、双阶段收尾、调度循环、checkpoint、complete/reopen、通知、重启恢复。
+- M1：spawn worker（直接挂在 lead 下）、三类任务、双阶段收尾、调度循环、checkpoint、complete/reopen、通知、重启恢复。
 - M2（首版）：会话内黑板标签页（当前会话的 DAG）、动态注册、reason 信标、fit/缩放；没有全局黑板列表。
-- 已发现并修复：root 必须显式设置默认模型；worker 必须显式设置包含 shell/file 工具的 preset；board 工具必须按 preset 门控。
+- 已发现并修复：worker 必须显式设置包含 shell/file 工具的 preset；board 工具必须按 preset 门控；PTC 不能绕过执行层授权。
 
 ### 原始里程碑（保留作后续）
 
@@ -702,11 +694,11 @@ dsh-blackboard/
 - Service 全协议方法 + 校验器 + YAML/timeline 导出；
 - 工具：start / status / hint / stop / resume / reopen；
 - 用 fake Worker 手动验证黑板创建、Hint、导出。
-- **验证 spike**：root session 创建/可见性/resume；`agents.create` 在无 workspace 时的行为。
+- **验证 spike**：lead session resume；worker 直接挂在 lead 下的子代理目录行为。
 
 ### M1 — 调度器与 Worker
 
-- board root session + WorkerRunner（spawn + outputSchema）；
+- lead session + WorkerRunner（spawn + outputSchema）；
 - 三类任务 + 双阶段收尾 + 取消；
 - 调度循环、checkpoint、Worker 选择、冷却；
 - complete / reopen / stop / resume / 通知；
@@ -722,7 +714,7 @@ dsh-blackboard/
 ### M3 — 硬化
 
 - 多 Worker 路由（不同模型/预设）、失败预算、观测日志；
-- 删除黑板、归档 root session；
+- 删除黑板；
 - 安装/升级验证、README、DETAIL 文档；
 - 可选：Chat 行、导入参考实现 YAML。
 
@@ -747,16 +739,16 @@ dsh-blackboard/
 
 | 风险 | 处理 |
 |---|---|
-| `agents.create` 创建的 root session 出现在会话列表，可能干扰用户 | 标题加前缀；M3 评估归档/隐藏；先接受 |
+| worker 直接挂在 lead session 下，占用 lead 的子代理目录/预算 | 与 DSH 原生子智能体一致；`maxBoardWorkers` 限制每黑板并发 |
 | `sendMessage` 对正在跑工具的子代理不能立即生效 | conclude 指令入队 + 硬超时；prompt 明确覆盖 |
 | 结构化输出受模型/provider 限制 | spawn 支持 outputSchema；仍保留文本解析回退 |
 | 审批/提问卡住后台任务 | 不自动批准；超时 release；worker run 记录显示等待状态 |
 | 单 SQLite 写连接阻塞事件循环 | 图很小；写操作同步且短；必要时用 worker thread（M3） |
 | 每黑板目录让编码任务看不到仓库 | `workspace.mode=inherit` 配置；文档写清 |
 | 多 DSH 实例共享 dataDir | 明确不支持；启动时加文件锁检测 |
-| 子代理预算（8/黑板）被单个黑板打满 | 与参考实现 `maxBoardWorkers=4` 一致；留余量 |
+| 子代理预算（8/lead）被单块黑板打满 | 与参考实现 `maxBoardWorkers=4` 一致；留余量 |
 | Prompt 照搬英文，但用户/黑板内容是中文 | 允许；prompt 不绑定语言，结论语言由 Worker 决定 |
-| Worker 的 preset 没有 shell/file 工具，会“纸上谈兵”并伪造 Fact | root/worker 显式使用 `boards.agentPreset`（默认 standard）；prompt 追加“必须用工具验证”；worker run 记录供审计；不做自动批准 |
+| Worker 的 preset 没有 shell/file 工具，会“纸上谈兵”并伪造 Fact | worker 显式使用 `board.agentPreset`（默认 standard）；prompt 追加“必须用工具验证”；worker run 记录供审计；不做自动批准 |
 | board 工具污染普通会话的工具目录 | 用 `when` 按 agent preset 门控，默认只对 `blackboard` preset 可见 |
 | 参考实现的容器隔离无法复现 | 明确降级为目录隔离；文档标注安全边界 |
 

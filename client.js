@@ -45,7 +45,7 @@ window.__ModuleLoader__.load({
       'panel.retry': 'Retry',
       'panel.close': 'Close',
       'panel.workerSessions': 'Worker sessions',
-      'panel.openWorkerSidebar': 'Open in right sidebar',
+      'panel.openWorkerSession': 'Open worker session',
       'panel.noWorkers': 'No worker runs yet.',
       'panel.noWorkerSession': 'no session',
       'panel.graphUnavailable': 'Graph component failed to load',
@@ -65,7 +65,6 @@ window.__ModuleLoader__.load({
       'panel.heartbeat': 'heartbeat',
       'panel.reasonRunning': 'Reason running',
       'panel.workspace': 'Workspace',
-      'panel.rootSession': 'Root session',
       'panel.origin': 'Origin',
       'panel.goal': 'Goal',
       'panel.search': 'Filter…',
@@ -127,7 +126,7 @@ window.__ModuleLoader__.load({
       'panel.retry': '重试',
       'panel.close': '关闭',
       'panel.workerSessions': 'Worker 会话',
-      'panel.openWorkerSidebar': '在右侧打开',
+      'panel.openWorkerSession': '打开 Worker 会话',
       'panel.noWorkers': '还没有 worker 运行记录。',
       'panel.noWorkerSession': '无会话',
       'panel.graphUnavailable': '图组件加载失败',
@@ -147,7 +146,6 @@ window.__ModuleLoader__.load({
       'panel.heartbeat': '心跳',
       'panel.reasonRunning': 'Reason 运行中',
       'panel.workspace': '工作目录',
-      'panel.rootSession': 'Root 会话',
       'panel.origin': '起点',
       'panel.goal': '目标',
       'panel.search': '过滤…',
@@ -965,11 +963,11 @@ window.__ModuleLoader__.load({
                 key: run.id,
                 className: 'bb-worker',
                 disabled: run.childSessionId === null,
-                title: run.childSessionId === null ? t('panel.noWorkerSession') : `${t('panel.openWorkerSidebar')} · ${run.childSessionId}`,
+                title: run.childSessionId === null ? t('panel.noWorkerSession') : `${t('panel.openWorkerSession')} · ${run.childSessionId}`,
                 onClick: () => {
                   if (run.childSessionId !== null) {
                     onOpenWorker?.({
-                      parentSessionId: detail.board.rootSessionId,
+                      parentSessionId: detail.board.sessionId,
                       childSessionId: run.childSessionId,
                       mode: 'continuable',
                     })
@@ -1179,19 +1177,9 @@ window.__ModuleLoader__.load({
           ? { parentSessionId, childSessionId, mode }
           : childSessionId
         try {
-          // Workers are children of the board's hidden root session. Opening the
-          // raw child id would make it a stray top-level session with no way
-          // back. Match DSH's built-in subagent behavior instead: open the child
-          // chat in the right sidebar, falling back to a proper SubagentAddress.
-          const sidebarRight = ctx.get?.('sidebarRight')
-          if (typeof parentSessionId === 'string' && parentSessionId.length > 0 && typeof sidebarRight?.openResource === 'function') {
-            const query = new URLSearchParams({ parent: parentSessionId, mode }).toString()
-            sidebarRight.openResource(
-              `dsh-resource://subagentchat/session/${encodeURIComponent(childSessionId)}?${query}`,
-              { kind: 'subagentchat', preferNewPane: true },
-            )
-            return
-          }
+          // Workers are direct children of the lead session, so DSH's native
+          // SubagentAddress navigation gives the same breadcrumb/back behavior
+          // as other modes.
           const uiWorkspace = ctx.get?.('uiWorkspace')
           if (typeof uiWorkspace?.openSession === 'function') {
             uiWorkspace.openSession(address)

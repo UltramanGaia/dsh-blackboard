@@ -16,7 +16,7 @@ function fixture({ authorize = null } = {}) {
   const dispatcher = {
     running: new Map(),
     ensured: null,
-    async ensureRoot(board) { this.ensured = board; return { id: 'fake-root' } },
+    async ensureLead(board) { this.ensured = board; return { id: 'session-a' } },
     async tick() {},
     cancelBoard() {},
   }
@@ -46,6 +46,7 @@ test('blackboard_start binds the board to the calling session id', async () => {
     assert.equal(board.sessionId, 'session-a')
     assert.equal(board.origin, 'start')
     assert.equal(f.dispatcher.ensured.workspaceDir, '/tmp')
+    assert.equal(f.store.getBoard('session-a').workspaceDir, '/tmp')
 
     const again = await f.tools.get('blackboard_start').execute({ origin: 'other', goal: 'other' }, lead('session-a'))
     assert.match(again, /already has a blackboard/)

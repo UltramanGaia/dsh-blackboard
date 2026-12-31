@@ -3,7 +3,7 @@ import { nowSeconds, ProtocolError, badRequest, conflict, forbidden, notFound, t
 const BOARD_FIELDS = `
   session_id, origin, goal, status, bootstrap_enabled, created_at,
   reason_worker, reason_trigger, reason_started_at, reason_heartbeat_at,
-  root_session_id, agent_preset, workspace_dir, runtime_state, last_error
+  agent_preset, workspace_dir, runtime_state, last_error
 `
 
 function boardFromRow(row) {
@@ -23,7 +23,6 @@ function boardFromRow(row) {
           startedAt: row.reason_started_at,
           lastHeartbeatAt: row.reason_heartbeat_at,
         },
-    rootSessionId: row.root_session_id,
     agentPreset: row.agent_preset ?? null,
     workspaceDir: row.workspace_dir,
     runtimeState: row.runtime_state,
@@ -167,11 +166,11 @@ export class Store {
     return this.tx(() => {
       this.db.prepare(
         `INSERT INTO boards (session_id, origin, goal, status, bootstrap_enabled, created_at,
-          root_session_id, agent_preset, workspace_dir, runtime_state)
-         VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?, 'paused')`,
+          agent_preset, workspace_dir, runtime_state)
+         VALUES (?, ?, ?, 'active', ?, ?, ?, ?, 'paused')`,
       ).run(
         sessionId, origin, goal, input.bootstrapEnabled === false ? 0 : 1, createdAt,
-        input.rootSessionId ?? null, input.agentPreset ?? null, input.workspaceDir ?? null,
+        input.agentPreset ?? null, input.workspaceDir ?? null,
       )
       // origin/goal are reserved ids and never consume the ordinary fact counter.
       this.db.prepare('INSERT INTO facts (session_id, id, description, created_at, seq) VALUES (?, ?, ?, ?, 1)')
@@ -263,14 +262,6 @@ export class Store {
       }
       this.event(sessionId, 'board_status', { status })
     })
-    return this.getBoard(sessionId)
-  }
-
-  setRootSession(sessionId, { rootSessionId, workspaceDir, runtimeState = 'running' }) {
-    this.getBoard(sessionId, { expire: false })
-    this.db.prepare(
-      'UPDATE boards SET root_session_id = ?, workspace_dir = ?, runtime_state = ?, last_error = NULL WHERE session_id = ?',
-    ).run(rootSessionId, workspaceDir ?? null, runtimeState, sessionId)
     return this.getBoard(sessionId)
   }
 
@@ -649,7 +640,7 @@ export class Store {
 
   listResumableBoards() {
     return this.db.prepare(
-      "SELECT session_id, root_session_id, runtime_state FROM boards WHERE runtime_state = 'running' AND status = 'active' AND root_session_id IS NOT NULL ORDER BY session_id",
+      "SELECT session_id, runtime_state FROM boards WHERE runtime_state = 'running' AND status = 'active' ORDER BY session_id",
     ).all()
   }
 }

@@ -135,6 +135,8 @@ export function buildTools({ store, config, dispatcher, logger = console, author
               ? { content: hint, creator: 'human' }
               : { content: text(hint?.content, 'hint content'), creator: text(hint?.creator, 'hint creator', { required: false }) ?? 'human' }))
           : []
+        const inheritDir = agent.session?.header?.cwd
+        const workspaceDir = ensureWorkspace(config, sessionId, { inheritDir })
         const board = store.createBoard({
           sessionId,
           origin: text(args.origin, 'origin'),
@@ -142,12 +144,12 @@ export function buildTools({ store, config, dispatcher, logger = console, author
           bootstrapEnabled: args.bootstrap_enabled !== false,
           hints,
           agentPreset: config.board.agentPreset ?? 'standard',
+          workspaceDir,
         })
-        const inheritDir = agent.session?.header?.cwd
-        const workspaceDir = ensureWorkspace(config, sessionId, { inheritDir })
         let warning
         try {
-          await dispatcher.ensureRoot({ ...board, workspaceDir })
+          await dispatcher.ensureLead(board)
+          store.setRuntimeState(sessionId, 'running', null)
         } catch (error) {
           warning = error instanceof Error ? error.message : String(error)
           store.setRuntimeState(sessionId, 'paused', warning)
@@ -158,7 +160,6 @@ export function buildTools({ store, config, dispatcher, logger = console, author
           'Blackboard started for this session',
           `status: ${latest.status} (${latest.runtimeState})`,
           `workspace: ${latest.workspaceDir}`,
-          `root session: ${latest.rootSessionId ?? '(not created)'}`,
           warning === undefined ? 'workers will start on the next scheduler tick' : `warning: ${warning}`,
           'Open the Blackboard tab in this session to watch the graph; workers report completion back to this session.',
         ].join('\n')
@@ -238,14 +239,11 @@ export function buildTools({ store, config, dispatcher, logger = console, author
         const agent = requireLead(store, exec, authorize)
         const board = currentBoard(store, agent)
         const updated = store.updateStatus(board.sessionId, 'active')
-        if (updated.rootSessionId === null) {
-          try {
-            await dispatcher.ensureRoot(updated)
-          } catch (error) {
-            store.setRuntimeState(updated.sessionId, 'paused', error instanceof Error ? error.message : String(error))
-          }
-        } else {
+        try {
+          await dispatcher.ensureLead(updated)
           store.setRuntimeState(updated.sessionId, 'running', null)
+        } catch (error) {
+          store.setRuntimeState(updated.sessionId, 'paused', error instanceof Error ? error.message : String(error))
         }
         void dispatcher.tick()
         return 'Resumed this session\'s blackboard; it will be scheduled on the next tick.'
@@ -272,7 +270,8 @@ export function buildTools({ store, config, dispatcher, logger = console, author
           creator: text(args.creator, 'creator', { required: false }) ?? 'human',
         })
         try {
-          await dispatcher.ensureRoot(result.board)
+          await dispatcher.ensureLead(result.board)
+          store.setRuntimeState(board.sessionId, 'running', null)
         } catch (error) {
           store.setRuntimeState(board.sessionId, 'paused', error instanceof Error ? error.message : String(error))
         }
