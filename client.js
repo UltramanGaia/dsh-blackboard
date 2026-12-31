@@ -73,10 +73,6 @@ window.__ModuleLoader__.load({
       'panel.doneOnly': 'Concluded',
       'panel.selected': 'Selected',
       'panel.fit': 'Fit',
-      'panel.legendFact': 'fact',
-      'panel.legendOrigin': 'origin',
-      'panel.legendGoal': 'goal',
-      'panel.legendOpen': 'open intent',
       'panel.justNow': 'just now',
       'panel.minutesAgo': 'm ago',
       'panel.hoursAgo': 'h ago',
@@ -154,10 +150,6 @@ window.__ModuleLoader__.load({
       'panel.doneOnly': '已结论',
       'panel.selected': '已选中',
       'panel.fit': '适配',
-      'panel.legendFact': '事实',
-      'panel.legendOrigin': '起点',
-      'panel.legendGoal': '目标',
-      'panel.legendOpen': '未结论意图',
       'panel.justNow': '刚刚',
       'panel.minutesAgo': ' 分钟前',
       'panel.hoursAgo': ' 小时前',
@@ -236,9 +228,6 @@ window.__ModuleLoader__.load({
 .bb-edge{fill:none}
 .bb-toolbar{position:absolute;top:12px;left:12px;z-index:3;display:flex;gap:6px;align-items:center}
 .bb-toolbar .bb-btn{background:color-mix(in srgb,var(--bb-surface-2) 88%,transparent);backdrop-filter:blur(8px);box-shadow:0 4px 14px color-mix(in srgb,var(--bb-text) 6%,transparent)}
-.bb-legend{position:absolute;left:12px;bottom:12px;z-index:3;display:flex;align-items:center;gap:12px;padding:7px 10px;border-radius:10px;border:1px solid var(--bb-border);background:color-mix(in srgb,var(--bb-surface-2) 86%,transparent);backdrop-filter:blur(8px);font-size:10px;color:var(--bb-muted)}
-.bb-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.bb-legend i{width:9px;height:9px;border-radius:3px;display:inline-block}
 .bb-reason{position:absolute;top:12px;right:12px;z-index:3;display:flex;align-items:flex-start;gap:10px;max-width:300px;padding:11px 13px;border-radius:14px;border:1px solid color-mix(in srgb,var(--bb-brand) 30%,var(--bb-border));background:color-mix(in srgb,var(--bb-surface-2) 92%,transparent);backdrop-filter:blur(10px);box-shadow:0 12px 30px color-mix(in srgb,var(--bb-brand) 12%,transparent)}
 .bb-reason-dot{width:9px;height:9px;border-radius:50%;background:var(--bb-brand);margin-top:5px;flex-shrink:0;box-shadow:0 0 0 4px color-mix(in srgb,var(--bb-brand) 16%,transparent);animation:bb-pulse 1.8s ease-in-out infinite}
 .bb-reason-label{font-size:9.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:var(--bb-brand)}
@@ -296,9 +285,12 @@ window.__ModuleLoader__.load({
 .bb-worker:hover{border-color:var(--bb-brand)}
 .bb-worker:disabled{opacity:.5;cursor:default}
 .bb-worker .bb-pill{align-self:flex-start}
-.bb-selection{position:absolute;right:16px;bottom:56px;z-index:6;width:min(360px,calc(100% - 32px));max-height:50%;overflow:auto;padding:12px 14px;border-radius:14px;border:1px solid var(--bb-border-strong);background:color-mix(in srgb,var(--bb-surface-2) 94%,transparent);backdrop-filter:blur(10px);box-shadow:0 18px 45px color-mix(in srgb,#000 24%,transparent)}
-.bb-selection-head{display:flex;align-items:center;gap:7px;margin-bottom:6px}
-.bb-selection .bb-btn{margin-left:auto}
+.bb-modal-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.48);backdrop-filter:blur(4px)}
+.bb-modal{width:min(620px,100%);max-height:min(72vh,680px);overflow:auto;padding:18px 20px;border-radius:18px;border:1px solid var(--bb-border-strong);background:var(--bb-surface-2);color:var(--bb-text);box-shadow:0 24px 70px rgba(0,0,0,.48)}
+.bb-modal-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.bb-modal .bb-btn{margin-left:auto}
+.bb-modal .bb-desc{font-size:13px;line-height:1.65}
+.bb-modal .bb-meta{margin-top:14px}
 .bb-view-head{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--bb-border);background:var(--bb-surface);flex-shrink:0;min-height:42px}
 .bb-view-head .bb-title{max-width:none;font-size:14px}
 .bb-view-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--bb-muted);font-size:12px}
@@ -998,12 +990,6 @@ window.__ModuleLoader__.load({
         h('div', { key: 'canvas', className: 'bb-graph-scroll bb-scroll', ref: containerRef }),
         libraryError === null ? null : h('div', { key: 'error', className: 'bb-graph-loading' }, t('panel.graphUnavailable')),
         librariesReady || libraryError !== null ? null : h('div', { key: 'loading', className: 'bb-graph-loading' }, t('panel.loading')),
-        h('div', { key: 'legend', className: 'bb-legend' }, [
-          h('span', { key: 'o' }, [h('i', { key: 'i', style: { background: 'var(--bb-origin)' } }), h('span', { key: 't' }, t('panel.legendOrigin'))]),
-          h('span', { key: 'f' }, [h('i', { key: 'i', style: { background: 'var(--bb-fact)' } }), h('span', { key: 't' }, t('panel.legendFact'))]),
-          h('span', { key: 'g' }, [h('i', { key: 'i', style: { background: 'var(--bb-goal)' } }), h('span', { key: 't' }, t('panel.legendGoal'))]),
-          h('span', { key: 'i' }, [h('i', { key: 'i', style: { background: 'var(--bb-open)', borderRadius: 999 } }), h('span', { key: 't' }, t('panel.legendOpen'))]),
-        ]),
       ])
     }
 
@@ -1015,6 +1001,13 @@ window.__ModuleLoader__.load({
       const [data, setData] = React.useState(null)
       const [focus, setFocus] = React.useState(null)
       const [error, setError] = React.useState(null)
+
+      React.useEffect(() => {
+        if (focus === null) return undefined
+        const onKeyDown = (event) => { if (event.key === 'Escape') setFocus(null) }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [focus])
 
       const load = React.useCallback(async () => {
         if (sessionId.length === 0) return
@@ -1064,32 +1057,44 @@ window.__ModuleLoader__.load({
       const selectedIntent = focus?.type === 'intent' ? detail.intents.find((intent) => intent.id === focus.id) : null
       const producing = selectedFact === null ? null : detail.intents.find((intent) => intent.to === selectedFact.id) ?? null
       const selection = selectedFact !== null || selectedIntent !== null
-        ? h('div', { key: 'selection', className: 'bb-selection', onClick: (event) => event.stopPropagation() }, [
-            h('div', { key: 'head', className: 'bb-selection-head' }, [
-              h('span', {
-                key: 'id',
-                className: cx('bb-id', selectedFact?.id === 'origin' ? 'origin' : selectedFact?.id === 'goal' ? 'goal' : 'fact'),
-              }, selectedFact?.id ?? selectedIntent.id),
-              h('span', { key: 'kind', className: 'bb-item-kind' }, selectedFact !== null ? t('panel.facts') : t('panel.intents')),
-              h('button', {
-                key: 'close',
-                className: 'bb-btn sm bb-iconbtn',
-                title: t('panel.close'),
-                onClick: () => setFocus(null),
-              }, h(Icon, { name: 'close', size: 12 })),
+        ? h('div', {
+            key: 'selection',
+            className: 'bb-modal-backdrop',
+            onClick: () => setFocus(null),
+          }, [
+            h('div', {
+              key: 'modal',
+              className: 'bb-modal',
+              role: 'dialog',
+              'aria-modal': true,
+              onClick: (event) => event.stopPropagation(),
+            }, [
+              h('div', { key: 'head', className: 'bb-modal-head' }, [
+                h('span', {
+                  key: 'id',
+                  className: cx('bb-id', selectedFact?.id === 'origin' ? 'origin' : selectedFact?.id === 'goal' ? 'goal' : 'fact'),
+                }, selectedFact?.id ?? selectedIntent.id),
+                h('span', { key: 'kind', className: 'bb-item-kind' }, selectedFact !== null ? t('panel.facts') : t('panel.intents')),
+                h('button', {
+                  key: 'close',
+                  className: 'bb-btn sm bb-iconbtn',
+                  title: t('panel.close'),
+                  onClick: () => setFocus(null),
+                }, h(Icon, { name: 'close', size: 12 })),
+              ]),
+              h('div', { key: 'desc', className: 'bb-desc' }, selectedFact !== null ? selectedFact.description : selectedIntent.description),
+              h('div', { key: 'meta', className: 'bb-meta' }, selectedFact !== null
+                ? [
+                    h('span', { key: 'created' }, `${t('panel.created')} ${relTime(selectedFact.createdAt, t)}`),
+                    producing !== null ? h('span', { key: 'via' }, `${t('panel.via')} ${producing.id}${producing.worker === null ? '' : ' · ' + producing.worker}`) : null,
+                  ]
+                : [
+                    h('span', { key: 'from' }, `${t('panel.from')} ${selectedIntent.from.join(', ')}`),
+                    h('span', { key: 'to' }, `${t('panel.to')} ${selectedIntent.to ?? '?'}`),
+                    h('span', { key: 'status' }, selectedIntent.to !== null ? t('panel.concluded') : selectedIntent.worker === null ? t('panel.unclaimed') : t('panel.inProgress')),
+                    selectedIntent.worker === null ? null : h('span', { key: 'worker' }, `${t('panel.worker')} ${selectedIntent.worker}`),
+                  ]),
             ]),
-            h('div', { key: 'desc', className: 'bb-desc' }, selectedFact !== null ? selectedFact.description : selectedIntent.description),
-            h('div', { key: 'meta', className: 'bb-meta' }, selectedFact !== null
-              ? [
-                  h('span', { key: 'created' }, `${t('panel.created')} ${relTime(selectedFact.createdAt, t)}`),
-                  producing !== null ? h('span', { key: 'via' }, `${t('panel.via')} ${producing.id}${producing.worker === null ? '' : ' · ' + producing.worker}`) : null,
-                ]
-              : [
-                  h('span', { key: 'from' }, `${t('panel.from')} ${selectedIntent.from.join(', ')}`),
-                  h('span', { key: 'to' }, `${t('panel.to')} ${selectedIntent.to ?? '?'}`),
-                  h('span', { key: 'status' }, selectedIntent.to !== null ? t('panel.concluded') : selectedIntent.worker === null ? t('panel.unclaimed') : t('panel.inProgress')),
-                  selectedIntent.worker === null ? null : h('span', { key: 'worker' }, `${t('panel.worker')} ${selectedIntent.worker}`),
-                ]),
           ])
         : null
       return h('div', { className: 'bb-root bb-view' }, [

@@ -623,9 +623,9 @@ tools:
 UI 是 **session-scoped** 的，没有全局黑板列表或 dashboard：
 
 - `blackboard` preset 的会话会在 **conversation.view** 中动态注册一个 **黑板 / Blackboard** 标签页，排在「对话」「轨迹」之后。普通会话不注册这个 tab。
-- 标签页只显示当前会话自己的那块黑板：**自上而下分层 DAG**（origin → facts → goal）。open intent 收成小胶囊节点（`i00x` + 截断短描述；未认领灰色虚线、进行中琥珀色），bootstrap 的 open intent 用同款胶囊并点线连到 goal；已结论边绿色、未结论虚线，已结论 intent 在其中一条边上显示一次 `i00x · 描述` 短标签；点击节点或边弹出详情卡。图由 **Cytoscape.js + dagre**（MIT，随插件 vendor 本地加载，无 CDN）渲染；dagre 分层布局负责节点排布和边交叉，交互（pan/zoom/点击）由 Cytoscape 提供。带 fit/缩放工具栏、reason 运行信标和图例。
-- 点节点或边会弹出一个小详情卡（完整 description、from/to、worker、时间）；不点时不占空间。
-- 节点标签用 Cytoscape 的多行文本 + 截断短描述；长描述全文在详情卡里。
+- 标签页只显示当前会话自己的那块黑板：**自上而下分层 DAG**（origin → facts → goal）。open intent 收成小胶囊节点（`i00x` + 截断短描述；未认领灰色虚线、进行中琥珀色），bootstrap 的 open intent 用同款胶囊并点线连到 goal；已结论边绿色、未结论虚线，已结论 intent 在其中一条边上显示一次 `i00x · 描述` 短标签；点击节点或边弹出详情弹窗。图由 **Cytoscape.js + dagre**（MIT，随插件 vendor 本地加载，无 CDN）渲染；dagre 分层布局负责节点排布和边交叉，交互（pan/zoom/点击）由 Cytoscape 提供。带 fit/缩放工具栏和 reason 运行信标；不显示图例。
+- 点节点或边会弹出居中详情弹窗（完整 description、from/to、worker、时间），点击遮罩、关闭按钮或 Esc 关闭；不点时不占空间。
+- 节点标签用 Cytoscape 的多行文本 + 截断短描述；长描述全文在详情弹窗里。
 - 标签页本身只有图；没有黑板列表、黑板卡片、头部摘要、侧栏详情或全局导航。没有 reason 任务时，图右上角显示黑板状态 pill（进行中 / 已停止 / 已完成），避免把“停止”误认为“完成”。
 - 标签页动态注册：一个不可见的 session header action 观察 `/dsh-blackboard/session`，当当前会话的 agent preset 属于 `tools.presets` 时注册 `conversation.view` 的 `blackboard` 项；切换 preset 或切换会话时自动注销。
 - `blackboard_status` 只读当前会话自己的黑板；`blackboard_start` 创建一个黑板并绑定当前会话。
