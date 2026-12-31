@@ -286,11 +286,13 @@ window.__ModuleLoader__.load({
 .bb-worker:disabled{opacity:.5;cursor:default}
 .bb-worker .bb-pill{align-self:flex-start}
 .bb-modal-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.48);backdrop-filter:blur(4px)}
-.bb-modal{width:min(620px,100%);max-height:min(72vh,680px);overflow:auto;padding:18px 20px;border-radius:18px;border:1px solid var(--bb-border-strong);background:var(--bb-surface-2);color:var(--bb-text);box-shadow:0 24px 70px rgba(0,0,0,.48)}
+.bb-modal{width:min(860px,100%);max-height:min(84vh,820px);overflow:auto;padding:24px 28px;border-radius:18px;border:1px solid var(--bb-border-strong);background:var(--bb-surface-2);color:var(--bb-text);box-shadow:0 24px 70px rgba(0,0,0,.48)}
 .bb-modal-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 .bb-modal .bb-btn{margin-left:auto}
-.bb-modal .bb-desc{font-size:13px;line-height:1.65}
-.bb-modal .bb-meta{margin-top:14px}
+.bb-modal .bb-desc{font-size:14px;line-height:1.7}
+.bb-modal .bb-meta{margin-top:16px;gap:12px;font-size:10.5px}
+.bb-link{appearance:none;border:0;background:transparent;padding:0;color:var(--bb-brand);font:inherit;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+.bb-link:hover{color:var(--bb-text)}
 .bb-view-head{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid var(--bb-border);background:var(--bb-surface);flex-shrink:0;min-height:42px}
 .bb-view-head .bb-title{max-width:none;font-size:14px}
 .bb-view-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--bb-muted);font-size:12px}
@@ -1053,6 +1055,33 @@ window.__ModuleLoader__.load({
           ]),
         ])
       }
+      const runs = data.runs ?? []
+      const findWorkerRun = (intent) => {
+        if (intent === null) return null
+        const direct = runs.filter((run) => run.intentId === intent.id && run.childSessionId !== null)
+        const successful = direct.filter((run) => run.status === 'success')
+        const candidates = successful.length > 0 ? successful : direct
+        if (candidates.length > 0) return candidates.slice().sort((left, right) => right.startedAt - left.startedAt)[0]
+        if (intent.to === 'goal' && intent.worker !== null) {
+          const target = intent.concludedAt ?? intent.createdAt
+          return runs
+            .filter((run) => run.taskType === 'reason' && run.workerName === intent.worker && run.childSessionId !== null)
+            .slice()
+            .sort((left, right) => Math.abs((left.endedAt ?? left.startedAt) - target) - Math.abs((right.endedAt ?? right.startedAt) - target))[0] ?? null
+        }
+        return null
+      }
+      const openWorkerRun = (run) => {
+        if (run?.childSessionId === null || run?.childSessionId === undefined || typeof props?.openWorkerSession !== 'function') return
+        props.openWorkerSession({ parentSessionId: detail.board.sessionId, childSessionId: run.childSessionId, mode: 'continuable' })
+      }
+      const workerName = (name, run) => {
+        if (name === null || name === undefined) return null
+        if (run?.childSessionId !== null && run?.childSessionId !== undefined && typeof props?.openWorkerSession === 'function') {
+          return h('button', { className: 'bb-link', title: t('panel.openWorkerSession'), onClick: () => openWorkerRun(run) }, name)
+        }
+        return h('span', null, name)
+      }
       const selectedFact = focus?.type === 'fact' ? detail.facts.find((fact) => fact.id === focus.id) : null
       const selectedIntent = focus?.type === 'intent' ? detail.intents.find((intent) => intent.id === focus.id) : null
       const producing = selectedFact === null ? null : detail.intents.find((intent) => intent.to === selectedFact.id) ?? null
@@ -1086,13 +1115,26 @@ window.__ModuleLoader__.load({
               h('div', { key: 'meta', className: 'bb-meta' }, selectedFact !== null
                 ? [
                     h('span', { key: 'created' }, `${t('panel.created')} ${relTime(selectedFact.createdAt, t)}`),
-                    producing !== null ? h('span', { key: 'via' }, `${t('panel.via')} ${producing.id}${producing.worker === null ? '' : ' · ' + producing.worker}`) : null,
+                    producing !== null ? h('span', { key: 'via' }, [
+                      `${t('panel.via')} `,
+                      h('button', {
+                        key: 'intent',
+                        className: 'bb-link',
+                        title: t('panel.intents'),
+                        onClick: () => setFocus({ type: 'intent', id: producing.id }),
+                      }, producing.id),
+                      producing.worker === null ? null : ' · ',
+                      producing.worker === null ? null : workerName(producing.worker, findWorkerRun(producing)),
+                    ]) : null,
                   ]
                 : [
                     h('span', { key: 'from' }, `${t('panel.from')} ${selectedIntent.from.join(', ')}`),
                     h('span', { key: 'to' }, `${t('panel.to')} ${selectedIntent.to ?? '?'}`),
                     h('span', { key: 'status' }, selectedIntent.to !== null ? t('panel.concluded') : selectedIntent.worker === null ? t('panel.unclaimed') : t('panel.inProgress')),
-                    selectedIntent.worker === null ? null : h('span', { key: 'worker' }, `${t('panel.worker')} ${selectedIntent.worker}`),
+                    selectedIntent.worker === null ? null : h('span', { key: 'worker' }, [
+                      `${t('panel.worker')} `,
+                      workerName(selectedIntent.worker, findWorkerRun(selectedIntent)),
+                    ]),
                   ]),
             ]),
           ])
