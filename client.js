@@ -52,6 +52,7 @@ window.__ModuleLoader__.load({
       'panel.unclaimed': 'unclaimed',
       'panel.inProgress': 'in progress',
       'panel.concluded': 'concluded',
+      'panel.cancelled': 'cancelled',
       'panel.running': 'running',
       'panel.paused': 'paused',
       'panel.worker': 'worker',
@@ -129,6 +130,7 @@ window.__ModuleLoader__.load({
       'panel.unclaimed': '待认领',
       'panel.inProgress': '进行中',
       'panel.concluded': '已结论',
+      'panel.cancelled': '已取消',
       'panel.running': '运行中',
       'panel.paused': '已暂停',
       'panel.worker': 'worker',
@@ -1084,6 +1086,8 @@ window.__ModuleLoader__.load({
       }
       const selectedFact = focus?.type === 'fact' ? detail.facts.find((fact) => fact.id === focus.id) : null
       const selectedIntent = focus?.type === 'intent' ? detail.intents.find((intent) => intent.id === focus.id) : null
+      const selectedIntentRun = selectedIntent === null ? null : findWorkerRun(selectedIntent)
+      const selectedIntentWorker = selectedIntent === null ? null : (selectedIntent.worker ?? selectedIntentRun?.workerName ?? null)
       const producing = selectedFact === null ? null : detail.intents.find((intent) => intent.to === selectedFact.id) ?? null
       const selection = selectedFact !== null || selectedIntent !== null
         ? h('div', {
@@ -1130,10 +1134,10 @@ window.__ModuleLoader__.load({
                 : [
                     h('span', { key: 'from' }, `${t('panel.from')} ${selectedIntent.from.join(', ')}`),
                     h('span', { key: 'to' }, `${t('panel.to')} ${selectedIntent.to ?? '?'}`),
-                    h('span', { key: 'status' }, selectedIntent.to !== null ? t('panel.concluded') : selectedIntent.worker === null ? t('panel.unclaimed') : t('panel.inProgress')),
-                    selectedIntent.worker === null ? null : h('span', { key: 'worker' }, [
+                    h('span', { key: 'status' }, selectedIntent.to !== null ? t('panel.concluded') : selectedIntent.worker === null ? (selectedIntentRun?.status === 'cancelled' ? t('panel.cancelled') : t('panel.unclaimed')) : t('panel.inProgress')),
+                    selectedIntentWorker === null ? null : h('span', { key: 'worker' }, [
                       `${t('panel.worker')} `,
-                      workerName(selectedIntent.worker, findWorkerRun(selectedIntent)),
+                      workerName(selectedIntentWorker, selectedIntentRun),
                     ]),
                   ]),
             ]),
