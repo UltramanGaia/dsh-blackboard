@@ -45,6 +45,7 @@ window.__ModuleLoader__.load({
       'panel.retry': 'Retry',
       'panel.close': 'Close',
       'panel.workerSessions': 'Worker sessions',
+      'panel.openWorkerSidebar': 'Open in right sidebar',
       'panel.noWorkers': 'No worker runs yet.',
       'panel.noWorkerSession': 'no session',
       'panel.graphUnavailable': 'Graph component failed to load',
@@ -126,6 +127,7 @@ window.__ModuleLoader__.load({
       'panel.retry': '重试',
       'panel.close': '关闭',
       'panel.workerSessions': 'Worker 会话',
+      'panel.openWorkerSidebar': '在右侧打开',
       'panel.noWorkers': '还没有 worker 运行记录。',
       'panel.noWorkerSession': '无会话',
       'panel.graphUnavailable': '图组件加载失败',
@@ -963,8 +965,16 @@ window.__ModuleLoader__.load({
                 key: run.id,
                 className: 'bb-worker',
                 disabled: run.childSessionId === null,
-                title: run.childSessionId === null ? t('panel.noWorkerSession') : run.childSessionId,
-                onClick: () => { if (run.childSessionId !== null) onOpenWorker?.(run.childSessionId) },
+                title: run.childSessionId === null ? t('panel.noWorkerSession') : `${t('panel.openWorkerSidebar')} · ${run.childSessionId}`,
+                onClick: () => {
+                  if (run.childSessionId !== null) {
+                    onOpenWorker?.({
+                      parentSessionId: detail.board.rootSessionId,
+                      childSessionId: run.childSessionId,
+                      mode: 'continuable',
+                    })
+                  }
+                },
               }, [
                 h('span', { key: 'status', className: cx('bb-pill', run.status === 'success' ? 'concluded' : run.status === 'running' ? 'working' : 'failed') }, run.status),
                 h('span', { key: 'type', className: 'bb-mini-sub' }, `${run.taskType}${run.intentId === null ? '' : ' · ' + run.intentId}`),
@@ -1160,16 +1170,35 @@ window.__ModuleLoader__.load({
           dispose()
         }
       }
-      const openWorkerSession = (sessionId) => {
-        if (typeof sessionId !== 'string' || sessionId.length === 0) return
+      const openWorkerSession = (target) => {
+        const childSessionId = typeof target === 'string' ? target : target?.childSessionId
+        if (typeof childSessionId !== 'string' || childSessionId.length === 0) return
+        const parentSessionId = typeof target === 'object' && target !== null ? target.parentSessionId : null
+        const mode = typeof target === 'object' && target !== null && target.mode ? target.mode : 'continuable'
+        const address = typeof parentSessionId === 'string' && parentSessionId.length > 0
+          ? { parentSessionId, childSessionId, mode }
+          : childSessionId
         try {
+          // Workers are children of the board's hidden root session. Opening the
+          // raw child id would make it a stray top-level session with no way
+          // back. Match DSH's built-in subagent behavior instead: open the child
+          // chat in the right sidebar, falling back to a proper SubagentAddress.
+          const sidebarRight = ctx.get?.('sidebarRight')
+          if (typeof parentSessionId === 'string' && parentSessionId.length > 0 && typeof sidebarRight?.openResource === 'function') {
+            const query = new URLSearchParams({ parent: parentSessionId, mode }).toString()
+            sidebarRight.openResource(
+              `dsh-resource://subagentchat/session/${encodeURIComponent(childSessionId)}?${query}`,
+              { kind: 'subagentchat', preferNewPane: true },
+            )
+            return
+          }
           const uiWorkspace = ctx.get?.('uiWorkspace')
           if (typeof uiWorkspace?.openSession === 'function') {
-            uiWorkspace.openSession(sessionId)
+            uiWorkspace.openSession(address)
             return
           }
           const sessions = ctx.get?.('sessions')
-          if (typeof sessions?.open === 'function') sessions.open(sessionId)
+          if (typeof sessions?.open === 'function' && typeof address === 'string') sessions.open(address)
         } catch { /* navigation unavailable */ }
       }
       const ViewWithLocale = (props) => h(BoardView, { ...props, t: translate, openWorkerSession })
