@@ -1,0 +1,56 @@
+{
+  "name": "dsh-blackboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fact/intent blackboard for DeepSeek Harness: facts, intents, hints, claim/heartbeat leases, autonomous worker sessions, and a live board panel.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "src",
+    "prompts",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "vendor",
+    "docs",
+    "icon.svg",
+    "DESIGN.md",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "slots"
+      ]
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.3-alpha.2 <0.5.0-0"
+  },
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "blackboard",
+    "agents"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

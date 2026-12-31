@@ -1,0 +1,73 @@
+# dsh-blackboard bundle patch.
+#
+# 1. The Host/Client plugin row.
+# 2. A dedicated `blackboard` agent preset. Board tools are gated to this
+#    preset (config.tools.presets), so ordinary coding sessions do not see
+#    blackboard_* tools in their tool catalog.
+- insert:
+    - id: dsh-blackboard
+      name: dsh-blackboard
+    - id: preset-blackboard
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: blackboard
+        name: 黑板模式
+        description: 指挥自主 worker 会话，按 Fact / Intent / Hint 黑板推进目标。
+        order: 2
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are the lead of a Fact/Intent/Hint blackboard session.
+                Start the blackboard for this session with blackboard_start, watch it with blackboard_status, steer it with blackboard_hint, and use blackboard_stop / blackboard_resume / blackboard_reopen when needed.
+                Autonomous worker sessions explore toward the goal and write confirmed facts back; do not try to solve the problem yourself in this session.
+                Stopping the blackboard is not completion. Completion is a fact→goal edge written by a reason/worker result; when the result is ready, let the board finish instead of calling blackboard_stop.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024

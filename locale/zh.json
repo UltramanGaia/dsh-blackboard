@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "title": "黑板",
+    "description": "Fact/Intent 黑板：自主 worker 会话朝目标探索，把确认的事实写回图中，你可以观察或随时注入 Hint。",
+    "detail": "docs/DETAIL.md"
+  },
+  "panel": {
+    "title": "黑板",
+    "empty": "还没有项目。让 agent 启动一个黑板。",
+    "projects": "项目",
+    "facts": "事实",
+    "intents": "意图",
+    "hints": "提示",
+    "workers": "Worker",
+    "timeline": "时间线",
+    "status": "状态",
+    "origin": "起点",
+    "goal": "目标",
+    "addHint": "添加提示",
+    "hintPlaceholder": "策略、约束或纠错信息…",
+    "send": "发送",
+    "stop": "停止",
+    "resume": "恢复",
+    "reopen": "重新打开",
+    "reopenPrompt": "为什么当前完成结果是错的？",
+    "exportYaml": "导出 YAML",
+    "exportTimeline": "导出时间线",
+    "running": "运行中",
+    "idle": "空闲",
+    "completed": "已完成",
+    "stopped": "已停止",
+    "active": "进行中",
+    "unclaimed": "待认领",
+    "inProgress": "进行中",
+    "concluded": "已结论",
+    "noFacts": "还没有事实。",
+    "noIntents": "还没有意图。",
+    "noHints": "还没有提示。",
+    "noWorkers": "还没有 worker 记录。",
+    "refresh": "刷新",
+    "openSession": "打开 worker 会话"
+  }
+}

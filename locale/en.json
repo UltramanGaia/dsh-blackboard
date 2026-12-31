@@ -1,0 +1,43 @@
+{
+  "meta": {
+    "title": "Blackboard",
+    "description": "Fact/intent blackboard: autonomous worker sessions explore toward a goal, write confirmed facts back, and you watch or steer the graph.",
+    "detail": "docs/DETAIL.md"
+  },
+  "panel": {
+    "title": "Blackboard",
+    "empty": "No projects yet. Ask the agent to start a blackboard.",
+    "projects": "Projects",
+    "facts": "Facts",
+    "intents": "Intents",
+    "hints": "Hints",
+    "workers": "Workers",
+    "timeline": "Timeline",
+    "status": "Status",
+    "origin": "Origin",
+    "goal": "Goal",
+    "addHint": "Add hint",
+    "hintPlaceholder": "Guidance, constraints, or a correction…",
+    "send": "Send",
+    "stop": "Stop",
+    "resume": "Resume",
+    "reopen": "Reopen",
+    "reopenPrompt": "Why is the completed result wrong?",
+    "exportYaml": "Export YAML",
+    "exportTimeline": "Export timeline",
+    "running": "Running",
+    "idle": "Idle",
+    "completed": "Completed",
+    "stopped": "Stopped",
+    "active": "Active",
+    "unclaimed": "Unclaimed",
+    "inProgress": "In progress",
+    "concluded": "Concluded",
+    "noFacts": "No facts yet.",
+    "noIntents": "No intents yet.",
+    "noHints": "No hints yet.",
+    "noWorkers": "No worker runs yet.",
+    "refresh": "Refresh",
+    "openSession": "Open worker session"
+  }
+}

@@ -1,0 +1,26 @@
+dsh-blackboard
+==============
+
+This package is a DSH-native port of Cairn's blackboard protocol, dispatcher
+rules, and prompt templates.
+
+Cairn: https://github.com/oritera/Cairn
+Copyright (c) Cairn contributors
+License: GNU Affero General Public License v3.0 (see LICENSE)
+
+The following parts are derived from Cairn:
+- the Fact / Intent / Hint protocol semantics and scheduling rules,
+- the five prompt templates under prompts/,
+- the worker output contracts under src/host/validation.js,
+- the YAML and timeline export formats.
+
+Everything else is original to this package. Because the derived parts are
+AGPL-3.0, the package as a whole is distributed under AGPL-3.0.
+
+Vendored third-party graph libraries under vendor/:
+- Cytoscape.js — Copyright (c) 2016-2025 The Cytoscape Consortium; MIT License.
+- Dagre — Copyright (c) 2012-2014 Chris Pettitt; MIT License.
+- cytoscape-dagre — MIT License.
+
+These files are loaded from the plugin's own /dsh-blackboard/vendor/ route and
+retain their original copyright headers; see vendor/README.md.
