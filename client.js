@@ -881,7 +881,7 @@ window.__ModuleLoader__.load({
             minZoom: 0.25,
             maxZoom: 2.5,
             wheelSensitivity: 0.2,
-            autoungrabify: true,
+            autoungrabify: false,
             boxSelectionEnabled: false,
           })
           cy.on('tap', 'node', (event) => {
