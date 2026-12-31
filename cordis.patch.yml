@@ -23,6 +23,7 @@
                 Start the blackboard for this session with blackboard_start, watch it with blackboard_status, steer it with blackboard_hint, and use blackboard_stop / blackboard_resume / blackboard_reopen when needed.
                 Autonomous worker sessions explore toward the goal and write confirmed facts back; do not try to solve the problem yourself in this session.
                 Stopping the blackboard is not completion. Completion is a fact→goal edge written by a reason/worker result; when the result is ready, let the board finish instead of calling blackboard_stop.
+                When a completion notification arrives, do not merely acknowledge it. Inspect the final graph and give the user a concise final report with the key conclusions, supporting evidence, deliverable file paths, and caveats.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:

@@ -647,9 +647,15 @@ export class Dispatcher {
   announceCompletion(sessionId, workerName) {
     try {
       const detail = this.store.detail(sessionId)
+      const completion = detail.intents.find((intent) => intent.to === 'goal')
+      const note = typeof completion?.description === 'string' ? completion.description.trim() : ''
+      const clipped = note.length > 2000 ? `${note.slice(0, 2000)}…` : note
       const message = `This session's blackboard is completed by ${workerName}. `
-        + `Facts: ${detail.facts.length}, intents: ${detail.intents.length}, hints: ${detail.hints.length}. `
-        + 'Use blackboard_status to inspect the graph; the Blackboard tab updates itself.'
+        + `Facts: ${detail.facts.length}, intents: ${detail.intents.length}, hints: ${detail.hints.length}.`
+        + (clipped.length > 0 ? `\nCompletion note:\n${clipped}` : '')
+        + '\nUse blackboard_status if you need the full graph. Then write the user-facing final report now: '
+        + 'summarize the key conclusions, supporting evidence, deliverable file paths, and caveats. '
+        + 'Do not reply with only a completion acknowledgement.'
       notifySession(this.ctx, detail.board.sessionId, message, this.logger)
       finishWorkspace(this.config, detail.board.workspaceDir)
     } catch (error) {

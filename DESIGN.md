@@ -533,6 +533,7 @@ const activation = await ctx.subagents.startActivation({
 ### 9.4 通知
 
 - 完成、停止、连续失败、resume 失败时，向当前 session（board 主键）发 `agent.followup(UserMessage)`。
+- 完成通知包含完成边摘要，并明确要求 lead 在收到通知后读取最终图、给用户输出结论/证据/交付物路径/caveat 的最终报告；不能只回复“已完成”。
 - 不逐条 Fact 通知，避免打断 lead。
 
 ---
