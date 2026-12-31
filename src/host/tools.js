@@ -30,7 +30,7 @@ function text(value, field, { required = true } = {}) {
   return trimmed
 }
 
-function requireLead(store, exec) {
+function requireLead(store, exec, authorize = null) {
   const agent = exec?.agent
   if (agent === undefined || agent === null) throw new Error('blackboard tools require a calling agent session')
   // Board-spawned workers must never write the protocol. A user-delegated
@@ -38,6 +38,9 @@ function requireLead(store, exec) {
   // sessions are rejected here.
   if (store.isWorkerSession(String(agent.id))) {
     throw new Error('blackboard protocol tools are not available to board worker sessions')
+  }
+  if (authorize !== null && !authorize(agent)) {
+    throw new Error('blackboard protocol tools are only available in the blackboard preset')
   }
   return agent
 }
@@ -92,7 +95,7 @@ function formatDetail(detail, runs) {
   return lines.join('\n')
 }
 
-export function buildTools({ store, config, dispatcher, logger = console }) {
+export function buildTools({ store, config, dispatcher, logger = console, authorize = null }) {
   void logger
   return [
     defineTool({
@@ -114,7 +117,7 @@ export function buildTools({ store, config, dispatcher, logger = console }) {
         additionalProperties: false,
       },
       async execute(args, exec) {
-        const agent = requireLead(store, exec)
+        const agent = requireLead(store, exec, authorize)
         const sessionId = String(agent.id)
         const existing = store.findBoard(sessionId, { expire: false })
         if (existing !== undefined) {
@@ -173,7 +176,7 @@ export function buildTools({ store, config, dispatcher, logger = console }) {
         additionalProperties: false,
       },
       async execute(args, exec) {
-        const agent = requireLead(store, exec)
+        const agent = requireLead(store, exec, authorize)
         const board = store.findBoard(String(agent.id))
         if (board === undefined) return 'No blackboard for this session yet. Use blackboard_start to create one.'
         const detail = store.detail(board.sessionId)
@@ -195,7 +198,7 @@ export function buildTools({ store, config, dispatcher, logger = console }) {
         additionalProperties: false,
       },
       async execute(args, exec) {
-        const agent = requireLead(store, exec)
+        const agent = requireLead(store, exec, authorize)
         const board = currentBoard(store, agent)
         const hint = store.addHint(board.sessionId, {
           content: text(args.content, 'content'),
@@ -215,7 +218,7 @@ export function buildTools({ store, config, dispatcher, logger = console }) {
         additionalProperties: false,
       },
       async execute(args, exec) {
-        const agent = requireLead(store, exec)
+        const agent = requireLead(store, exec, authorize)
         const board = currentBoard(store, agent)
         const updated = store.updateStatus(board.sessionId, 'stopped')
         dispatcher.cancelBoard(board.sessionId)
@@ -232,7 +235,7 @@ export function buildTools({ store, config, dispatcher, logger = console }) {
         additionalProperties: false,
       },
       async execute(args, exec) {
-        const agent = requireLead(store, exec)
+        const agent = requireLead(store, exec, authorize)
         const board = currentBoard(store, agent)
         const updated = store.updateStatus(board.sessionId, 'active')
         if (updated.rootSessionId === null) {
@@ -262,7 +265,7 @@ export function buildTools({ store, config, dispatcher, logger = console }) {
         additionalProperties: false,
       },
       async execute(args, exec) {
-        const agent = requireLead(store, exec)
+        const agent = requireLead(store, exec, authorize)
         const board = currentBoard(store, agent)
         const result = store.reopen(board.sessionId, {
           description: text(args.description, 'description'),

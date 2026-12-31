@@ -8,7 +8,7 @@ import { openDatabase } from '../src/host/db.js'
 import { Store } from '../src/host/store.js'
 import { buildTools } from '../src/host/tools.js'
 
-function fixture() {
+function fixture({ authorize = null } = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'dsh-bb-tools-'))
   const db = openDatabase(join(directory, 'board.db'))
   const store = new Store(db)
@@ -20,7 +20,7 @@ function fixture() {
     async tick() {},
     cancelBoard() {},
   }
-  const tools = new Map(buildTools({ store, config, dispatcher, logger: { info() {}, warn() {} } }).map((tool) => [tool.name, tool]))
+  const tools = new Map(buildTools({ store, config, dispatcher, logger: { info() {}, warn() {} }, authorize }).map((tool) => [tool.name, tool]))
   return {
     store,
     tools,
@@ -121,6 +121,22 @@ test('mutating board tools target only the caller session board', async () => {
     for (const tool of f.tools.values()) {
       assert.equal(tool.parameters.properties.project, undefined, `${tool.name} must not accept a project field`)
     }
+  } finally {
+    f.close()
+  }
+})
+
+test('tools reject callers from another preset even if reachable', async () => {
+  const f = fixture({ authorize: (agent) => agent.id === 'session-a' })
+  try {
+    await assert.rejects(
+      () => f.tools.get('blackboard_status').execute({}, lead('session-b')),
+      /only available in the blackboard preset/,
+    )
+    await assert.rejects(
+      () => f.tools.get('blackboard_start').execute({ origin: 'o', goal: 'g' }, lead('session-b')),
+      /only available in the blackboard preset/,
+    )
   } finally {
     f.close()
   }

@@ -37,7 +37,7 @@ export function apply(ctx, rawConfig) {
       return false
     }
   }
-  for (const tool of buildTools({ store, config, dispatcher, logger })) {
+  for (const tool of buildTools({ store, config, dispatcher, logger, authorize: inBoardPreset })) {
     ctx.effect(
       () => ctx.tools.register(tool, { when: (context) => inBoardPreset(context?.agent) }),
       `dsh-blackboard: tool ${tool.name}`,
